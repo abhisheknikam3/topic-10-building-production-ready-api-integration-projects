@@ -1,0 +1,230 @@
+{
+  "name": "N8N Production Uptime Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "e10a0001-0001-4000-8000-000000000001",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "fields": {
+          "values": [
+            {
+              "name": "endpoint",
+              "stringValue": "={{ $env.API_BASE_URL || 'https://reqres.in/api' }}"
+            },
+            {
+              "name": "env",
+              "stringValue": "={{ $env.NODE_ENV || 'production' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e10a0001-0002-4000-8000-000000000002",
+      "name": "Load Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.endpoint }}/users/2",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "e10a0001-0003-4000-8000-000000000003",
+      "name": "Ping API Endpoint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "10a00001-0001-4000-8000-000000000001",
+              "leftValue": "={{ Number($json.statusCode || 0) }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e10a0001-0004-4000-8000-000000000004",
+      "name": "If Status 200",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        820,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e10a0001-0005-4000-8000-000000000005",
+      "name": "Uptime Healthy (No-Op)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://postman-echo.com/post",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"alert\": \"CRITICAL DOWNTIME DETECTED\",\n  \"endpoint\": \"ReqRes API\",\n  \"statusCode\": \"{{ $json.statusCode || 500 }}\",\n  \"errorMessage\": \"{{ $json.message || 'Endpoint health check failed' }}\",\n  \"timestamp\": \"{{ $now.toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "e10a0001-0006-4000-8000-000000000006",
+      "name": "Send Downtime Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Config": {
+      "main": [
+        [
+          {
+            "node": "Ping API Endpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping API Endpoint": {
+      "main": [
+        [
+          {
+            "node": "If Status 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Status 200": {
+      "main": [
+        [
+          {
+            "node": "Uptime Healthy (No-Op)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Downtime Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Load Config": [
+      {
+        "json": {
+          "endpoint": "https://reqres.in/api",
+          "env": "production"
+        }
+      }
+    ],
+    "Ping API Endpoint": [
+      {
+        "json": {
+          "statusCode": 200,
+          "statusMessage": "OK",
+          "body": {
+            "data": {
+              "id": 2,
+              "email": "janet.weaver@reqres.in",
+              "first_name": "Janet",
+              "last_name": "Weaver"
+            }
+          }
+        }
+      }
+    ],
+    "Send Downtime Alert": [
+      {
+        "json": {
+          "json": {
+            "alert": "CRITICAL DOWNTIME DETECTED",
+            "endpoint": "ReqRes API",
+            "statusCode": "404",
+            "errorMessage": "Request failed with status code 404",
+            "timestamp": "2026-11-30T14:44:21.000Z"
+          },
+          "url": "https://postman-echo.com/post"
+        }
+      }
+    ]
+  }
+}
